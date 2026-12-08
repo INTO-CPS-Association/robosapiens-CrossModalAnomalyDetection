@@ -1,54 +1,52 @@
-# RoboSAPIENS-CrossModalAnomalyDetection: RGB–LiDAR Cross-Modal Anomaly Detection
+# RoboSAPIENS / INTO-CPS — CrossModalAnomalyDetection: RGB–LiDAR Cross-Modal Anomaly Detection
 
-**RGB–LiDAR Cross-Modal Anomaly Detection Using Monocular Depth Estimation**
+**INTO-CPS RoboSAPIENS case study** providing a ROS 2 Jazzy pipeline for runtime monitoring of geometric consistency between planar LiDAR measurements and monocular depth estimated from RGB images.
 
-This INTO-CPS case-study repository presents **CrossModalAnomalyDetection**, an open-source ROS 2 Jazzy tool for monitoring geometric consistency between planar LiDAR measurements and monocular depth estimates derived from RGB images. The tool was developed within the [RoboSAPIENS](https://robosapiens-eu.tech/) research project and is made available through the [INTO-CPS Association](https://github.com/INTO-CPS-Association).
+A robot that relies on several sensors can be misled when one of them degrades, for example through a smeared lens, glare or a partially blocked LiDAR. The pipeline rectifies and cleans the RGB images, estimates **relative monocular depth with Depth Anything V2**, projects the **planar LiDAR scan** into the camera image, and compares the two depth profiles over space and time. Persistent inconsistencies raise an anomaly flag, which is shown together with the robot's motion state in RViz. An optional fault-injection component publishes modified **copies** of the RGB and LiDAR streams for controlled testing, leaving the original sensor topics unchanged.
 
-The implementation was developed and evaluated using a TurtleBot4 equipped with an OAK-D Pro RGB camera and a 2D LiDAR. Sensor topics, camera calibration, and TF frames are configurable for other ROS 2 platforms. The pipeline comprises RGB rectification and border cleaning, relative monocular depth estimation, LiDAR-to-camera projection, cross-modal consistency monitoring, and a motion/anomaly status image for RViz. An optional fault-injection component publishes modified *copies* of RGB images and LiDAR scans for controlled testing without changing the original sensor streams.
+The implementation was developed and evaluated on a **TurtleBot 4** with an OAK-D Pro RGB camera and a 2D LiDAR. Sensor topics, camera calibration and TF frames are configurable for other ROS 2 platforms.
 
----
+This repository provides a reusable **runtime-monitoring case study** for cyber-physical systems: monitor RGB and LiDAR sensing, analyze their cross-modal consistency, and report potential sensor or perception faults to downstream components. It focuses on running, configuring and extending the monitor rather than rerunning every experiment.
 
-## Relation to INTO-CPS
+## Capabilities
 
-This repository is part of the INTO-CPS ecosystem and was developed within the **RoboSAPIENS** project (*Robotic Safe Adaptation In Unprecedented Situations*).
+| Operation | Description |
+| --- | --- |
+| RGB preprocessing | Rectification with `image_proc` and border cleaning, with a valid-pixel mask and an 8-pixel edge guard |
+| Monocular depth | Depth Anything V2 (ViT-S, relative depth) on the cleaned RGB stream |
+| LiDAR projection | Planar scan projected into the camera image with TF and intrinsics; expected-depth points fitted to the RGB depth (C++) |
+| Cross-modal anomaly detection | Profile, spatial-irregularity, local-correlation and return-coverage checks with motion awareness and temporal voting |
+| Status visualization | Single RViz image combining motion state and anomaly status |
+| Fault simulation (optional) | 16 RGB, LiDAR and shared faults (e.g. obstruction, defocus, glare, water, tape, LiDAR blackout, dropout, misindexing, dust, fog, vibration) on separate `/faults/...` topics, controlled by keyboard or GUI |
+| Regression tests | ROS-independent checks of modules, manifests, entry points, launch environment, detector defaults and GUI hold/release logic |
 
-It supports trustworthy and dependable cyber-physical systems through runtime monitoring of robotic sensing and perception. By assessing cross-modal consistency between LiDAR measurements and monocular depth estimates from RGB images, the tool helps identify potentially unreliable sensor measurements and perception inconsistencies that may affect autonomous operation.
+The monitor reports **potential inconsistencies**; it does not identify the cause of a fault and is not a safety-certified fault detector.
 
----
-
-## Method Overview
-
-The pipeline rectifies and cleans the incoming RGB images, estimates relative monocular depth using Depth Anything V2, and projects planar LiDAR measurements into the camera image. It then monitors consistency between the LiDAR-derived measurements and the RGB-derived depth estimates, publishing anomaly information and a status visualization for RViz. An optional fault-injection workflow supports controlled evaluation using separate modified sensor streams.
-
----
-
-## Repository Structure
+## Project layout
 
 ```text
 robosapiens-CrossModalAnomalyDetection/
 ├── src/
-│   ├── rgb_preprocessing/             # ROS image rectification + border cleaner
-│   ├── depth_estimation/              # Depth Anything V2 adapter + node
-│   ├── lidar_projection/              # camera/LiDAR geometry, expected points (C++)
-│   ├── cross_modal_anomaly_detection/ # geometric/irregularity/coverage checks
-│   ├── motion_status_rviz/            # status image for RViz
-│   └── sensor_fault_simulation/       # OPTIONAL injector and GUI controller
-├── scripts/                           # launch wrappers; ROS topic overrides accepted
-├── tests/                             # source/static and controller regression tests
+│   ├── rgb_preprocessing/             # image rectification + border cleaner (launch file)
+│   ├── depth_estimation/              # Depth Anything V2 wrapper + depth node
+│   ├── lidar_projection/              # LiDAR-to-camera projection and expected points (C++)
+│   │   └── config/projector.yaml
+│   ├── cross_modal_anomaly_detection/ # geometric, irregularity and coverage checks
+│   │   └── config/detector.yaml
+│   ├── motion_status_rviz/            # motion/anomaly status image for RViz
+│   └── sensor_fault_simulation/       # OPTIONAL fault injector and GUI controller
+├── scripts/                           # run_*.sh launch wrappers (accept ROS overrides)
+├── tests/                             # ROS-independent regression tests
+├── assets/                            # example screenshots used in this README
 ├── LICENSE                            # Apache License 2.0
 └── README.md
 ```
 
-Build products (`build/`, `install/`, `log/`), trained model weights, rosbag recordings, and previous experimental versions are not included in the source distribution. Keep generated files out of version control when publishing the repository.
+**Models and recordings:** Depth Anything V2 source code and checkpoints, rosbag recordings and build products (`build/`, `install/`, `log/`) are not stored in Git. Keep generated directories out of version control.
 
-## Requirements
+## Install
 
-- **ROS 2 Jazzy** on Ubuntu (or a compatible Jazzy installation), `colcon`, and a functioning ROS graph.
-- Sensor publishers for RGB `sensor_msgs/Image`, `sensor_msgs/CameraInfo`, planar `sensor_msgs/LaserScan`, odometry `nav_msgs/Odometry`, and TF (`/tf`, `/tf_static`).
-- OpenCV, NumPy, `cv_bridge`, `image_proc`, `image_geometry`, `laser_geometry`, and ROS 2 TF packages. The fault GUI additionally needs Tkinter and an interactive desktop.
-- **Depth Anything V2** source code and the **Small (ViT-S) relative-depth** checkpoint. Download these separately; checkpoints are not distributed here. A compatible `torch` installation is also required.
-
-Example ROS-dependent packages on Ubuntu:
+Requirements: **ROS 2 Jazzy** on Ubuntu with `colcon`; publishers for RGB `sensor_msgs/Image` and `CameraInfo`, planar `sensor_msgs/LaserScan`, `nav_msgs/Odometry` and TF; a PyTorch installation compatible with Depth Anything V2; and, for the fault GUI, Tkinter and a desktop session.
 
 ```bash
 sudo apt update
@@ -56,35 +54,19 @@ sudo apt install -y python3-colcon-common-extensions python3-opencv python3-nump
   ros-jazzy-image-proc ros-jazzy-cv-bridge ros-jazzy-vision-msgs \
   ros-jazzy-sensor-msgs-py ros-jazzy-image-geometry ros-jazzy-laser-geometry \
   ros-jazzy-tf2-geometry-msgs
-```
 
-### Clone and build
-
-Clone the repository into a ROS 2 workspace of your choice, or use the repository as its own standalone `colcon` workspace:
-
-```bash
-# Clone the INTO-CPS Association repository:
 git clone https://github.com/INTO-CPS-Association/robosapiens-CrossModalAnomalyDetection.git
 cd robosapiens-CrossModalAnomalyDetection
-
-# Ensure launch wrappers are executable (especially after browser-based uploads).
 chmod +x scripts/*.sh
 
-# Source a compatible ROS 2 Jazzy installation.
 source /opt/ros/jazzy/setup.bash
-# For a custom Jazzy source build, source that installation instead.
-
 colcon build --symlink-install
 source install/local_setup.bash
-ros2 pkg prefix cross_modal_anomaly_detection
-ros2 pkg prefix rgb_preprocessing
 ```
 
-In each new terminal, activate your ROS 2 / Python environment before running a stage. The launch scripts source this project's local overlay after the initial build. Keep the repository's `src/` and `scripts/` directories intact; do not commit generated `build/`, `install/`, or `log/` directories.
+The `run_*.sh` wrappers source this workspace's overlay and stop with an error if it is missing, stale or shadowed by another workspace. In each new terminal, source ROS 2 Jazzy (and your Python environment) before running a stage.
 
-### Depth Anything V2 setup
-
-Clone the [Depth Anything V2 implementation](https://github.com/DepthAnything/Depth-Anything-V2), install the compatible Python dependencies, and obtain its relative-depth ViT-S checkpoint from the upstream instructions. One possible layout is:
+**Depth Anything V2:** clone the [Depth Anything V2 implementation](https://github.com/DepthAnything/Depth-Anything-V2), install its dependencies in the same Python environment as ROS 2, and download the relative-depth **ViT-S** checkpoint. The node does not download weights automatically. For example:
 
 ```text
 ~/models/Depth-Anything-V2/
@@ -93,23 +75,19 @@ Clone the [Depth Anything V2 implementation](https://github.com/DepthAnything/De
     └── depth_anything_v2_vits.pth
 ```
 
-Make the source package importable in the **same Python environment** as ROS 2:
-
 ```bash
 export PYTHONPATH="$HOME/models/Depth-Anything-V2:${PYTHONPATH:-}"
 python3 -c 'from depth_anything_v2.dpt import DepthAnythingV2; print("Depth Anything V2 import OK")'
 ```
 
-Pass `-p checkpoint_dir:="$HOME/models/Depth-Anything-V2/checkpoints"` to the depth launcher. The inference node does not automatically download weights. If you already have a functional ROS 2/PyTorch virtual environment, reuse it; do not install a second conflicting interpreter.
+## Connect the robot sensors
 
-## Check TurtleBot 4 sensor data before starting
+Start the robot's camera, LiDAR, odometry and TF publishers. The examples assume the TurtleBot 4 topics and frames below; adjust them to your driver:
 
-The examples below assume these topics and TF frames; adjust them to match your driver:
-
-| Data | Example topic or frame |
-|---|---|
-| OAK-D raw RGB | `/oakd/rgb/preview/image_raw` |
-| RGB camera calibration | `/oakd/rgb/preview/camera_info` |
+| Data | Topic or frame |
+| --- | --- |
+| Raw RGB | `/oakd/rgb/preview/image_raw` |
+| Camera calibration | `/oakd/rgb/preview/camera_info` |
 | LiDAR scan | `/scan` |
 | Odometry | `/odom` |
 | Camera optical frame | `oakd_rgb_camera_optical_frame` |
@@ -118,17 +96,14 @@ The examples below assume these topics and TF frames; adjust them to match your 
 ```bash
 ros2 topic list | grep -E '(oakd|scan|odom|tf)'
 ros2 topic info /scan -v
-ros2 topic info /oakd/rgb/preview/camera_info -v
 ros2 run tf2_ros tf2_echo oakd_rgb_camera_optical_frame rplidar_link
 ```
 
-The camera-to-LiDAR TF and camera intrinsics must be valid. The example projector configuration uses a 2.5° yaw correction derived from the original experimental platform; review this setting for another robot.
+The camera-to-LiDAR TF and the camera intrinsics must be valid. `projector.yaml` applies a 2.5° yaw correction (`yaw_correction_deg`) derived from the original platform; review it for another robot.
 
-## Run with real sensor measurements (no simulation)
+Run each of the following stages in its own terminal, from the repository root.
 
-Start the robot's camera, LiDAR, odometry and TF publishers first. Open **five terminals**, with `cd ~/robosapiens-CrossModalAnomalyDetection` and your ROS/Python environment activated in each. Run the following stages in order, one per terminal.
-
-**1. Rectify and clean RGB** (both nodes in one launch):
+## 1. Rectify and clean the RGB images
 
 ```bash
 ./scripts/run_rgb_preprocessing.sh \
@@ -141,9 +116,9 @@ Start the robot's camera, LiDAR, odometry and TF publishers first. Open **five t
   edge_guard_px:=8
 ```
 
-If your camera *already publishes a correctly rectified image*, set `rectify:=false` and point `rect_image:=/your/rectified/image` to that stream, to avoid rectifying twice.
+If the camera already publishes a rectified image, set `rectify:=false` and point `rect_image:=` to that stream to avoid rectifying twice.
 
-**2. Relative monocular depth:**
+## 2. Estimate monocular depth
 
 ```bash
 ./scripts/run_depth_estimation.sh \
@@ -152,7 +127,7 @@ If your camera *already publishes a correctly rectified image*, set `rectify:=fa
   -p checkpoint_dir:="$HOME/models/Depth-Anything-V2/checkpoints"
 ```
 
-**3. LiDAR projection and expected-depth points:**
+## 3. Project the LiDAR scan into the camera
 
 ```bash
 ./scripts/run_lidar_projection.sh \
@@ -164,9 +139,9 @@ If your camera *already publishes a correctly rectified image*, set `rectify:=fa
   -p show_rejected_expected_overlay:=false
 ```
 
-The projector publishes `/cross_modal/lidar_projected_points` and `/cross_modal/lidar_expected_projection`; defaults are in `src/lidar_projection/config/projector.yaml`.
+The projector publishes `/cross_modal/lidar_projected_points` and `/cross_modal/lidar_expected_projection`.
 
-**4. Cross-modal anomaly detection:**
+## 4. Detect cross-modal anomalies
 
 ```bash
 ./scripts/run_anomaly_detection.sh \
@@ -178,9 +153,9 @@ The projector publishes `/cross_modal/lidar_projected_points` and `/cross_modal/
   -p odom_topic:=/odom
 ```
 
-Outputs: `/cross_modal_anomaly/status` (`std_msgs/String`, JSON) and `/cross_modal_anomaly/anomaly` (`std_msgs/Bool`); the detector configuration lives in `src/cross_modal_anomaly_detection/config/detector.yaml`.
+Outputs: `/cross_modal_anomaly/status` (`std_msgs/String`, JSON) and `/cross_modal_anomaly/anomaly` (`std_msgs/Bool`).
 
-**5. Motion/anomaly status for RViz:**
+## 5. Show the status in RViz
 
 ```bash
 ./scripts/run_motion_status.sh \
@@ -192,79 +167,74 @@ Outputs: `/cross_modal_anomaly/status` (`std_msgs/String`, JSON) and `/cross_mod
   --stop-delay 0.75
 ```
 
-In RViz, add an **Image** display with topic `/turtlebot/motion_status/image`. The fault simulator is **not needed** in this workflow.
+In RViz, add an **Image** display with topic `/turtlebot/motion_status/image`. Steps 1–5 are the complete workflow for real sensor data; the fault simulator is not needed.
 
-## Run with optional simulated RGB/LiDAR faults
+## 6. Inject simulated RGB/LiDAR faults (optional)
 
-This mode modifies copies of sensor messages on `/faults/...` topics. **Keep navigation, control, and safety-related consumers on the original unmodified sensor topics.** For a repeatable experiment, start sensor publishers and RGB preprocessing as in stage 1 above, then launch the following nodes (separate terminals) in the shown order.
-
-**A. Fault injector** (reads clean RGB and the *real* scan, publishes separate corrupted streams):
+Fault simulation modifies **copies** of the sensor messages on `/faults/...` topics. **Keep navigation, control and safety-related consumers on the original sensor topics.** Run step 1 as above, then start the following, each in its own terminal:
 
 ```bash
+# A. Fault injector: clean RGB and real scan in, faulted copies out
 ./scripts/run_fault_injector.sh \
-  -p rgb_in:=/oakd/rgb/preview/image_rect_clean \
-  -p scan_in:=/scan \
-  -p rgb_out:=/faults/rgb/image_rect \
-  -p scan_out:=/faults/scan \
+  -p rgb_in:=/oakd/rgb/preview/image_rect_clean -p scan_in:=/scan \
+  -p rgb_out:=/faults/rgb/image_rect -p scan_out:=/faults/scan \
   -p keys_topic:=/faults/keys
-```
 
-**B. Depth on faulted RGB:**
-
-```bash
+# B. Depth on the faulted RGB
 ./scripts/run_depth_estimation.sh \
-  -p input_topic:=/faults/rgb/image_rect \
-  -p output_topic:=/depth_anything/depth \
+  -p input_topic:=/faults/rgb/image_rect -p output_topic:=/depth_anything/depth \
   -p checkpoint_dir:="$HOME/models/Depth-Anything-V2/checkpoints"
-```
 
-**C. Project faulted RGB, faulted LiDAR and corresponding depth:**
-
-```bash
+# C. Projection of the faulted RGB and LiDAR
 ./scripts/run_lidar_projection.sh \
-  -p image_topic:=/faults/rgb/image_rect \
-  -p scan_topic:=/faults/scan \
+  -p image_topic:=/faults/rgb/image_rect -p scan_topic:=/faults/scan \
   -p camera_info_topic:=/oakd/rgb/preview/camera_info \
   -p relative_depth_topic:=/depth_anything/depth \
-  -p expected_max_residual:=0.5 \
-  -p show_rejected_expected_overlay:=false
-```
+  -p expected_max_residual:=0.5 -p show_rejected_expected_overlay:=false
 
-**D. Anomaly detection using the *faulted* scan:**
-
-```bash
+# D. Anomaly detection on the faulted scan
 ./scripts/run_anomaly_detection.sh \
   -p projected_points_topic:=/cross_modal/lidar_projected_points \
   -p estimated_points_topic:=/cross_modal/lidar_expected_projection \
   -p depth_topic:=/depth_anything/depth \
   -p return_coverage_scan_topic:=/faults/scan \
-  -p valid_mask_topic:=/rgb_rectification/valid_mask \
-  -p odom_topic:=/odom
-```
+  -p valid_mask_topic:=/rgb_rectification/valid_mask -p odom_topic:=/odom
 
-**E. RViz status overlay:**
+# E. RViz status (as in step 5)
+./scripts/run_motion_status.sh
 
-```bash
-./scripts/run_motion_status.sh --topic /odom \
-  --anomaly-topic /cross_modal_anomaly/status --anomaly-type json \
-  --linear-threshold 0.035 --angular-threshold 0.10 --stop-delay 0.75
-```
-
-**F. Keyboard/GUI fault controller** (optional; requires desktop GUI):
-
-```bash
+# F. Keyboard/GUI fault controller (desktop required)
 ./scripts/run_fault_controller.sh -p keys_topic:=/faults/keys
 ```
 
-**Hold-to-activate:** Press and hold a keyboard key (with the controller window focused) or a GUI button to keep its simulated fault active, then release to deactivate. The GUI also offers **Toggle GUI buttons instead of holding**, for persistent mouse-click activation. `Esc` or `Space` clears all faults. Different Linux display servers can handle keyboard auto-repeat differently; for verification or longer experiments prefer GUI toggle mode.
+Press and hold a key (with the controller window focused) or a GUI button to keep a fault active; release it to deactivate. The GUI option **Toggle GUI buttons instead of holding** keeps faults active until cleared, which is more reliable for longer experiments because display servers handle keyboard auto-repeat differently. `Esc` or `Space` clears all faults. The controller publishes `/faults/keys` (`sensor_msgs/Joy`) at 20 Hz, and the injector reports its state on `/faults/status`. The detector may need several distinct LiDAR scans before raising an alarm.
 
-The controller publishes `/faults/keys` (`sensor_msgs/Joy`) at 20 Hz while open. The injector periodically publishes `/faults/status` and changes the output sensor stream for as long as its current command state remains active. The final detector can require multiple distinct LiDAR scans before it raises an alarm.
+### Example: simulated camera faults
 
-## Runtime topic and parameter overrides
+Both examples show a static TurtleBot 4 scene with a box and a waste bin. Each screenshot has four RViz panels:
 
-- RGB preprocessing uses ROS launch arguments: `rectify:=false rect_image:=/my/rectified/image`.
-- Other ROS nodes use `-p parameter:=value` appended to their `run_*.sh` wrapper; these override the installed YAML/script defaults.
-- RViz status uses command-line flags, e.g. `--topic /robot/odom --anomaly-topic /cross_modal_anomaly/status`.
+- **top left:** the faulted RGB image with the projected LiDAR points (green);
+- **bottom left:** the expected LiDAR points on the relative depth map (magenta: accepted points);
+- **top right:** the LiDAR and RGB-depth profiles along the image, with the result of each check;
+- **bottom right:** the motion and system status image.
+
+**Opaque industrial tape on the lens** (controller key `B`). The tape hides part of the image, so the RGB depth no longer follows the LiDAR profile in the covered region. The local correlation check fails for one pair of neighboring regions (shaded in the profile plot) while LiDAR coverage, spatial irregularity and RGB-depth validity remain OK. All 20 of the last 20 scans vote bad (12 required), so the status changes to **ANOMALY**.
+
+<p align="center">
+  <img src="assets/camera_obs_tape.png" alt="Cross-modal anomaly detection with industrial tape covering part of the camera lens" width="900">
+</p>
+
+**Camera overexposure / saturation** (controller key `3`). The image is washed out, so the RGB depth flattens and disagrees with the LiDAR profile, most strongly at the box on the left. Again, only the local correlation check fails, all 20 recent scans vote bad, and the system reports **ANOMALY** while the robot is stopped.
+
+<p align="center">
+  <img src="assets/camera_overexposure_1.png" alt="Cross-modal anomaly detection with an overexposed camera image" width="900">
+</p>
+
+## 7. Override topics and parameters
+
+- RGB preprocessing takes ROS launch arguments, e.g. `rectify:=false rect_image:=/my/rectified/image`.
+- The other `run_*.sh` wrappers accept `-p parameter:=value`, which overrides the installed YAML or script defaults.
+- The RViz status node takes command-line flags, e.g. `--topic /robot/odom`.
 
 For example, on a robot using `/lidar/scan` instead of `/scan`:
 
@@ -273,71 +243,52 @@ For example, on a robot using `/lidar/scan` instead of `/scan`:
 ./scripts/run_anomaly_detection.sh -p return_coverage_scan_topic:=/lidar/scan
 ```
 
-To monitor an alternative anomaly output, use `-p status_topic:=/your/status` for the detector and `--anomaly-topic /your/status` for RViz.
-
-### Selected detector parameters
-
-The default research profile (`src/cross_modal_anomaly_detection/config/detector.yaml`) includes:
+Selected defaults of the research profile (`detector.yaml`, `projector.yaml` and the RGB launch file):
 
 | Parameter | Default |
-|---|---:|
+| --- | ---: |
 | Spatial irregularity threshold | `0.20` |
 | Minimum distinct abnormal measurements | `8` |
 | Spatial irregularity neighborhood | `7` samples |
 | Irregularity regions / overlap | `7` / `0.20` |
-| Temporal voting | `12` of `20` unique scans |
+| Temporal voting | `12` of `20` scans |
 | Weak-evidence confirmation | `3` of `4` |
 | Expected-point residual gate | `0.5` |
 | RGB edge guard | `8` pixels |
 
-Settings are empirically tuned for the experimental setup. This implementation only detects *potential inconsistencies*, not the fault's cause or a safety-certified failure.
-
-## Diagnostics
-
-Check the published streams and detector status:
+## 8. Diagnostics and tests
 
 ```bash
 ros2 topic hz /oakd/rgb/preview/image_rect_clean
 ros2 topic hz /depth_anything/depth
 ros2 topic hz /cross_modal/lidar_projected_points
-ros2 topic hz /cross_modal/lidar_expected_projection
 ros2 topic echo /cross_modal_anomaly/status --once
-ros2 topic echo /cross_modal_anomaly/anomaly --once
+ros2 topic echo /faults/status --once        # fault simulation only
 ```
 
-For optional simulation, check the controller and injector state:
+If a node does not behave as expected, check that it subscribes to the intended topics and that timestamps, camera calibration, TF transforms and ROS 2 discovery settings (domain ID, DDS) are valid across machines.
 
-```bash
-ros2 topic echo /faults/keys --once
-ros2 topic echo /faults/status --once
-ros2 topic info /faults/keys --verbose
-```
-
-If the controller or detector does not behave as expected, verify that each node subscribes to the intended sensor topics and that sensor timestamps, camera calibration, TF transforms, and ROS 2 discovery settings are valid. For sustained GUI-controlled faults, use the hold or optional toggle behavior described above.
-
-## Tests
-
-The repository includes ROS-independent source and UI-state regression checks:
+The ROS-independent regression tests run without a robot:
 
 ```bash
 python3 -m unittest discover -s tests -v
 bash -n scripts/*.sh
 ```
 
-These checks cover Python module syntax, package manifests, entry points, overlay bootstrap, default detector configuration, and GUI hold/release state handling. A full ROS 2 `colcon` build, C++ compilation, live topic synchronization, and end-to-end detection must be verified on your robot or ROS-equipped development machine. For normal operation, confirm all expected topics are active and the network's ROS domain / DDS discovery settings match across machines.
+A full `colcon` build, C++ compilation, topic synchronization and end-to-end detection must be verified on a ROS 2 machine with the robot.
 
-## License
+## Artifacts, configuration and limitations
 
-This project is released under the **Apache License 2.0**. See [LICENSE](LICENSE) for the full license text. The external dataset is subject to its own usage and redistribution terms.
+Model weights, rosbag recordings and build products are excluded from Git. The detector thresholds are empirically tuned for the TurtleBot 4 setup and should be re-tuned for other robots, sensors and environments. The method assumes a valid camera–LiDAR calibration and compares a **planar** scan with **relative** monocular depth, so it monitors the image row covered by the LiDAR rather than the whole scene. It flags potential inconsistencies without identifying their cause, and it is not a safety-certified failure detector.
 
-**Third-party components:** Depth Anything V2 and its model checkpoints are obtained separately from the [upstream project](https://github.com/DepthAnything/Depth-Anything-V2) and remain subject to their respective licensing and usage terms. ROS 2 and other dependencies are likewise governed by their own licenses. No model weights are redistributed in this repository.
+## INTO-CPS and RoboSAPIENS context
 
-## Acknowledgment
+This case study supports trustworthy and dependable cyber-physical systems through runtime monitoring of robotic sensing and perception. By assessing cross-modal consistency between LiDAR measurements and monocular depth estimates from RGB images, the tool helps identify potentially unreliable sensor measurements and perception inconsistencies that may affect autonomous operation. Its anomaly output can serve as the Monitor/Analyze input of a self-adaptive control loop.
 
-This work was developed in the context of **RoboSAPIENS — Robotic Safe Adaptation In unprecedented Situations**, funded by the European Union's **Horizon Europe** research and innovation programme under **grant agreement No. 101133807**. The project includes Aristotle University of Thessaloniki (AUTH) as a partner.
+The project is presented through the [INTO-CPS Association](https://github.com/INTO-CPS-Association) as part of the **RoboSAPIENS** (*Robotic Safe Adaptation In unprecedented Situations*) case-study collection.
 
-For more information, see the [RoboSAPIENS project](https://robosapiens-eu.tech/) and the [INTO-CPS Association on GitHub](https://github.com/INTO-CPS-Association).
+## Attribution and license
 
-## Citation
+The associated research was supported by the **RoboSAPIENS** project, funded by the European Union's Horizon Europe research and innovation programme under grant agreement **No. 101133807**.
 
-When using this tool in a publication, please reference the [RoboSAPIENS-CrossModalAnomalyDetection repository](https://github.com/INTO-CPS-Association/robosapiens-CrossModalAnomalyDetection) and identify the release or commit used.
+The software is distributed under the Apache License 2.0; preserve attributions and check license compatibility with any assets or third-party code added to this repository. Depth Anything V2 and its checkpoints are obtained separately from the [upstream project](https://github.com/DepthAnything/Depth-Anything-V2) and remain subject to their own terms; no model weights are redistributed here. When using this tool in a publication, reference this repository and identify the release or commit used.
