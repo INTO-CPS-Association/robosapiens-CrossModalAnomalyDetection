@@ -1,4 +1,4 @@
-# RoboSAPIENS-CrossModalAnomalyDetection: INTO-CPS Case Study for RGB–LiDAR Cross-Modal Anomaly Detection
+# RoboSAPIENS-CrossModalAnomalyDetection: RGB–LiDAR Cross-Modal Anomaly Detection
 
 **RGB–LiDAR Cross-Modal Anomaly Detection Using Monocular Depth Estimation**
 
