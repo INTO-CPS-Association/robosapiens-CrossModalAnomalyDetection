@@ -283,7 +283,7 @@ Model weights, rosbag recordings and build products are excluded from Git. The d
 
 ## INTO-CPS and RoboSAPIENS context
 
-This case study supports trustworthy and dependable cyber-physical systems through runtime monitoring of robotic sensing and perception. By assessing cross-modal consistency between LiDAR measurements and monocular depth estimates from RGB images, the tool helps identify potentially unreliable sensor measurements and perception inconsistencies that may affect autonomous operation. Its anomaly output can serve as the Monitor/Analyze input of a self-adaptive control loop.
+This case study supports trustworthy and dependable cyber-physical systems through runtime monitoring of robotic sensing and perception. By assessing cross-modal consistency between LiDAR measurements and monocular depth estimates from RGB images, the tool helps identify potentially unreliable sensor measurements and perception inconsistencies that may affect autonomous operation.
 
 The project is presented through the [INTO-CPS Association](https://github.com/INTO-CPS-Association) as part of the **RoboSAPIENS** (*Robotic Safe Adaptation In unprecedented Situations*) case-study collection.
 
