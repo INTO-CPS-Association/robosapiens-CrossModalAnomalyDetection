@@ -227,7 +227,7 @@ Both examples show a static TurtleBot 4 scene with a box and a waste bin. Each s
 **Camera overexposure / saturation** (controller key `3`). The image is washed out, so the RGB depth flattens and disagrees with the LiDAR profile, most strongly at the box on the left. Again, only the local correlation check fails, all 20 recent scans vote bad, and the system reports **ANOMALY** while the robot is stopped.
 
 <p align="center">
-  <img src="assets/camera_overexposure_1.png" alt="Cross-modal anomaly detection with an overexposed camera image" width="900">
+  <img src="assets/camera_overexposure.png" alt="Cross-modal anomaly detection with an overexposed camera image" width="900">
 </p>
 
 ## 7. Override topics and parameters
